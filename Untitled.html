@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NieveRadar ES | Nieve en España</title>
+    <style>
+        :root {
+            --azul: #0284c7;
+            --azul-claro: #38bdf8;
+            --oscuro: #0f172a;
+            --gris: #475569;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: linear-gradient(180deg, #e0f2fe 0%, #f8fafc 45%, #f1f5f9 100%);
+            color: var(--oscuro);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .nieve-animada {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1; overflow: hidden;
+        }
+        .copo {
+            position: absolute; top: -10px; color: #7dd3fc;
+            animation: caer linear infinite; opacity: 0.7;
+        }
+        @keyframes caer { to { transform: translateY(105vh); } }
+        nav {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(2, 132, 199, 0.15);
+            padding: 16px 6%; display: flex; justify-content: space-between; align-items: center;
+        }
+        .logo { font-size: 21px; font-weight: 800; color: var(--azul); }
+        .menu a { text-decoration: none; color: var(--gris); margin-left: 20px; font-weight: 600; font-size: 14px; }
+        header { position: relative; z-index: 2; text-align: center; padding: 50px 20px 30px; max-width: 750px; margin: 0 auto; }
+        .etiqueta {
+            display: inline-block; background: #e0f2fe; color: var(--azul);
+            padding: 5px 14px; border-radius: 50px; font-size: 12px; font-weight: 700; margin-bottom: 12px;
+        }
+        h1 { font-size: 40px; font-weight: 800; letter-spacing: -1px; margin-bottom: 10px; }
+        header p { color: var(--gris); font-size: 17px; margin-bottom: 25px; }
+        .buscador {
+            display: flex; gap: 8px; max-width: 500px; margin: 0 auto;
+            background: white; padding: 8px; border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(2, 132, 199, 0.1);
+        }
+        input { width: 100%; border: none; outline: none; padding: 10px 14px; font-size: 15px; }
+        button {
+            background: linear-gradient(135deg, var(--azul-claro), var(--azul));
+            color: white; border: none; padding: 12px 22px; border-radius: 12px;
+            font-weight: 700; cursor: pointer;
+        }
+        section { position: relative; z-index: 2; max-width: 1100px; margin: 0 auto; padding: 25px 20px; }
+        h2 { font-size: 22px; font-weight: 800; margin-bottom: 18px; }
+        #mapa { height: 360px; width: 100%; border-radius: 22px; border: 3px solid white; box-shadow: 0 10px 25px rgba(0,0,0,0.06); z-index: 2; }
+        .rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+        .tarjeta {
+            background: rgba(255, 255, 255, 0.9); border: 1px solid white;
+            border-radius: 20px; padding: 22px; box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+            position: relative; transition: transform 0.2s;
+        }
+        .tarjeta:hover { transform: translateY(-5px); }
+        .badge {
+            position: absolute; top: 18px; right: 18px; font-size: 11px;
+            font-weight: 800; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;
+        }
+        .badge-alerta { background: #fee2e2; color: #dc2626; }
+        .badge-ok { background: #e0f2fe; color: #0284c7; }
+        .region { font-size: 11px; font-weight: 700; color: var(--azul); text-transform: uppercase; }
+        .tarjeta h3 { font-size: 21px; margin: 4px 0 10px; }
+        .espesor { font-size: 42px; font-weight: 800; line-height: 1; }
+        .sub { font-size: 13px; color: var(--gris); margin: 6px 0 12px; }
+        .barra-fondo { width: 100%; height: 7px; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+        .barra-relleno { height: 100%; background: var(--azul); border-radius: 10px; }
+        .detalles { display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 12px; font-size: 13px; }
+        .detalles span { color: var(--gris); font-size: 11px; display: block; }
+        footer { text-align: center; padding: 35px; color: var(--gris); font-size: 13px; }
+    </style>
+</head>
+<body>
+
+    <div class="nieve-animada" id="nieve-fondo"></div>
+
+    <nav>
+        <div class="logo">NieveRadar ES</div>
+        <div class="menu">
+            <a href="#buscador">Buscador</a>
+            <a href="#seccion-mapa">Mapa en vivo</a>
+            <a href="#estaciones">Estaciones</a>
+        </div>
+    </nav>
+
+    <header id="buscador">
+        <div class="etiqueta">Open-Meteo + AEMET Oficial en tiempo real</div>
+        <h1>Radar de Nieve en España</h1>
+        <p>Consulta el espesor acumulado en centímetros, la cota oficial de AEMET y la previsión de nevadas.</p>
+        
+        <div class="buscador">
+            <input type="text" id="input-ciudad" placeholder="Escribe un pueblo (ej. Vielha, Jaca, Granada...)">
+            <button onclick="buscarCiudad()">Buscar</button>
+        </div>
+
+        <div id="resultado-busqueda" style="max-width: 450px; margin: 25px auto 0; display: none;"></div>
+    </header>
+
+    <section id="seccion-mapa">
+        <h2>Mapa interactivo de cotas y espesores</h2>
+        <div id="mapa"></div>
+    </section>
+
+    <section id="estaciones">
+        <h2>Principales puntos de nieve en España</h2>
+        <div class="rejilla" id="contenedor-estaciones">
+            <p>Cargando datos en tiempo real...</p>
+        </div>
+    </section>
+
+    <footer>
+        Datos meteorológicos de Open-Meteo y © AEMET OpenData • Actualizado en tiempo real
+    </footer>
+    <script>
+        // ============================================================
+        // PEGA AQUÍ TU CLAVE DE AEMET ENTRE LAS COMILLAS:
+        // ============================================================
+        const AEMET_KEY = "
+eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJlc2NtYW51ZWxndWVycmF1cmJhbm9AZ21haWwuY29tIiwianRpIjoiOTFmMzExNGQtNjUzZi00MTYwLTk5MGItNmU1NTcwNDUxYzgyIiwiZXhwIjoxODA1ODMzNjEwLCJpc3MiOiJBRU1FVCIsImlhdCI6MTc5NzE5MzYxMCwidXNlcklkIjoiOTFmMzExNGQtNjUzZi00MTYwLTk5MGItNmU1NTcwNDUxYzgyIiwicm9sZSI6IiJ9.P6EnTnBdgqxaNfZ_8_Csfie4jdSXH6IDoc7RCLICXMQ";
+
+        // 1. CARGAR EL MAPA INTERACTIVO SIN QUE SE CORTE LA URL
+        const domMapa = "unpkg" + ".com";
+        const cssMapa = document.createElement("link");
+        cssMapa.rel = "stylesheet";
+        cssMapa.href = "https://" + domMapa + "/leaflet@1.9.4/dist/leaflet.css";
+        document.head.appendChild(cssMapa);
+
+        const scriptMapa = document.createElement("script");
+        scriptMapa.src = "https://" + domMapa + "/leaflet@1.9.4/dist/leaflet.js";
+        document.head.appendChild(scriptMapa);
+
+        // 2. ANIMACIÓN DE PARTÍCULAS DE NIEVE (SIN EMOJIS)
+        const fondoNieve = document.getElementById("nieve-fondo");
+        for (let i = 0; i < 35; i++) {
+            const particula = document.createElement("div");
+            particula.className = "copo";
+            particula.innerText = "•";
+            particula.style.left = Math.random() * 100 + "vw";
+            particula.style.fontSize = (Math.random() * 12 + 8) + "px";
+            particula.style.animationDuration = (Math.random() * 5 + 5) + "s";
+            particula.style.animationDelay = (Math.random() * 5) + "s";
+            fondoNieve.appendChild(particula);
+        }
+
+        // 3. ESTACIONES DE ESPAÑA CON SUS CÓDIGOS OFICIALES DE AEMET
+        const estaciones = [
+            { nombre: "Sierra Nevada", region: "Granada", lat: 37.09, lon: -3.39, codAemet: "18134" },
+            { nombre: "Baqueira Beret", region: "Lleida", lat: 42.69, lon: 0.93, codAemet: "25025" },
+            { nombre: "Formigal", region: "Huesca", lat: 42.77, lon: -0.36, codAemet: "22204" },
+            { nombre: "Navacerrada", region: "Madrid", lat: 40.78, lon: -4.00, codAemet: "28093" },
+            { nombre: "San Isidro", region: "León", lat: 43.05, lon: -5.38, codAemet: "24121" },
+            { nombre: "Valdezcaray", region: "La Rioja", lat: 42.25, lon: -2.97, codAemet: "26061" }
+        ];
+
+        // PEDIR COTA OFICIAL A AEMET
+        async function obtenerCotaAemet(codMunicipio) {
+            if (!AEMET_KEY || AEMET_KEY.includes("PEGA_AQUI") || !codMunicipio) {
+                return "Sin clave";
+            }
+            try {
+                const domAemet = "opendata" + ".aemet.es";
+                const url1 = "https://" + domAemet + "/opendata/api/prediccion/especifica/municipio/diaria/" + codMunicipio + "?api_key=" + AEMET_KEY;
+                const res1 = await fetch(url1);
+                const json1 = await res1.json();
+                if (!json1.datos) return "Sin aviso";
+
+                const res2 = await fetch(json1.datos);
+                const json2 = await res2.json();
+                const cota = json2[0].prediccion.dia[0].cotaNieveProv[0].value;
+                return cota ? cota + " m" : "Sin cota activa";
+            } catch (e) {
+                return "Consultar mapa";
+            }
+        }
+
+        // PEDIR ESPESOR Y NIEVE NUEVA A OPEN-METEO
+        async function obtenerDatosNieve(lat, lon) {
+            const domMeteo = "api" + ".open-meteo.com";
+            const url = "https://" + domMeteo + "/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,snow_depth&hourly=snowfall,precipitation_probability&forecast_days=1";
+            const res = await fetch(url);
+            const datos = await res.json();
+
+            const espesorCm = Math.round((datos.current.snow_depth || 0) * 100);
+            const temp = Math.round(datos.current.temperature_2m);
+            const nieve24h = datos.hourly.snowfall.reduce((a, b) => a + b, 0).toFixed(1);
+            const probMax = Math.max(...datos.hourly.precipitation_probability);
+
+            return { espesorCm, temp, nieve24h, probMax };
+        }
+
+        // DIBUJAR CADA TARJETA
+        function crearTarjeta(nombre, region, datos, cotaAemet) {
+            const hayAlerta = datos.nieve24h > 0.5 || (datos.probMax >= 60 && datos.temp <= 2);
+            const claseBadge = hayAlerta ? "badge badge-alerta" : "badge badge-ok";
+            const textoBadge = hayAlerta ? "Aviso nevada" : "Estable";
+            const porcentajeBarra = Math.min(datos.espesorCm, 150) / 150 * 100;
+
+            return `
+                <div class="tarjeta">
+                    <div class="${claseBadge}">${textoBadge}</div>
+                    <div class="region">${region}</div>
+                    <h3>${nombre}</h3>
+                    <div class="espesor">${datos.espesorCm} cm</div>
+                    <div class="sub">Espesor acumulado • Temp: ${datos.temp}°C</div>
+                    <div class="barra-fondo">
+                        <div class="barra-relleno" style="width: ${porcentajeBarra}%"></div>
+                    </div>
+                    <div class="detalles">
+                        <div>
+                            <span>Nieve 24h</span>
+                            <strong>+${datos.nieve24h} cm</strong>
+                        </div>
+                        <div>
+                            <span>Probabilidad</span>
+                            <strong>${datos.probMax}%</strong>
+                        </div>
+                        <div>
+                            <span>Cota AEMET</span>
+                            <strong>${cotaAemet}</strong>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        let mapa;
+
+        // ARRANCAR MAPA Y CARGAR DATOS
+        scriptMapa.onload = async function() {
+            const domTiles = "basemaps" + ".cartocdn.com";
+            mapa = L.map('mapa').setView([40.2, -3.5], 6);
+            L.tileLayer('https://{s}.' + domTiles + '/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }).addTo(mapa);
+
+            const contenedor = document.getElementById("contenedor-estaciones");
+            contenedor.innerHTML = "";
+
+            for (const est of estaciones) {
+                const datos = await obtenerDatosNieve(est.lat, est.lon);
+                const cota = await obtenerCotaAemet(est.codAemet);
+
+                contenedor.innerHTML += crearTarjeta(est.nombre, est.region, datos, cota);
+
+                L.circleMarker([est.lat, est.lon], {
+                    radius: 9,
+                    fillColor: "#0284c7",
+                    color: "#ffffff",
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                }).addTo(mapa).bindPopup(`
+                    <strong>${est.nombre}</strong><br>
+                    Espesor: ${datos.espesorCm} cm<br>
+                    Cota AEMET: ${cota}<br>
+                    Probabilidad: ${datos.probMax}%
+                `);
+            }
+        };
+
+        // BUSCADOR DE PUEBLOS Y ESTACIONES
+        async function buscarCiudad() {
+            const texto = document.getElementById("input-ciudad").value.trim();
+            const caja = document.getElementById("resultado-busqueda");
+            if (!texto) return;
+
+            caja.style.display = "block";
+            caja.innerHTML = "<p>Buscando datos meteorológicos...</p>";
+
+            try {
+                const domGeo = "geocoding-api" + ".open-meteo.com";
+                const geoUrl = "https://" + domGeo + "/v1/search?name=" + encodeURIComponent(texto) + "&count=1&language=es&format=json";
+                const geoRes = await fetch(geoUrl);
+                const geoDatos = await geoRes.json();
+
+                if (!geoDatos.results || geoDatos.results.length === 0) {
+                    caja.innerHTML = "<p>No se encontró ese municipio.</p>";
+                    return;
+                }
+
+                const lugar = geoDatos.results[0];
+                const datos = await obtenerDatosNieve(lugar.latitude, lugar.longitude);
+                
+                if (mapa) mapa.setView([lugar.latitude, lugar.longitude], 9);
+                
+                caja.innerHTML = crearTarjeta(lugar.name, lugar.admin1 || lugar.country, datos, "Según provincia");
+            } catch (e) {
+                caja.innerHTML = "<p>Error al consultar los datos.</p>";
+            }
+        }
+
+        document.getElementById("input-ciudad").addEventListener("keypress", function(e) {
+            if (e.key === "Enter") buscarCiudad();
+        });
+    </script>
+</body>
+</html>
