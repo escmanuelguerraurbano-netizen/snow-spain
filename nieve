@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Radar de nieve en España: espesor acumulado, nieve de las últimas 24 horas, cota y probabilidad de precipitación en las principales estaciones.">
+    <title>NieveRadar ES | Nieve en España</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%230284c7'/%3E%3Ccircle cx='50' cy='50' r='14' fill='white'/%3E%3C/svg%3E">
+
+    <style>
+        :root {
+            --azul: #0284c7;
+            --azul-claro: #38bdf8;
+            --oscuro: #0f172a;
+            --gris: #475569;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(180deg, #e0f2fe 0%, #f8fafc 45%, #f1f5f9 100%);
+            background-attachment: fixed;
+            color: var(--oscuro);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ---------- Nieve cayendo ---------- */
+        .nieve-animada {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1; overflow: hidden;
+        }
+        .copo {
+            position: absolute; top: -20px; color: #7dd3fc;
+            animation-name: caer, balanceo;
+            animation-timing-function: linear, ease-in-out;
+            animation-iteration-count: infinite, infinite;
+            opacity: 0.7;
+        }
+        @keyframes caer { to { top: 105vh; } }
+        @keyframes balanceo {
+            0%, 100% { margin-left: 0; }
+            50% { margin-left: 25px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .nieve-animada { display: none; }
+            html { scroll-behavior: auto; }
+        }
+
+        /* ---------- Navegación ---------- */
+        nav {
+            position: sticky; top: 0; z-index: 1000;
+            background: rgba(255, 255, 255, 0.85);
+            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(2, 132, 199, 0.15);
+            padding: 16px 6%; display: flex; justify-content: space-between; align-items: center;
+        }
+        .logo { font-size: 21px; font-weight: 800; color: var(--azul); }
+        .menu a {
+            text-decoration: none; color: var(--gris);
+            margin-left: 20px; font-weight: 600; font-size: 14px;
+            transition: color 0.2s;
+        }
+        .menu a:hover { color: var(--azul); }
+
+        /* ---------- Cabecera ---------- */
+        header {
+            position: relative; z-index: 2; text-align: center;
+            padding: 50px 20px 30px; max-width: 750px; margin: 0 auto;
+        }
+        .etiqueta {
+            display: inline-block; background: #e0f2fe; color: var(--azul);
+            padding: 5px 14px; border-radius: 50px; font-size: 12px; font-weight: 700; margin-bottom: 12px;
+        }
+        h1 { font-size: 40px; font-weight: 800; letter-spacing: -1px; margin-bottom: 10px; }
+        header p { color: var(--gris); font-size: 17px; margin-bottom: 25px; }
+
+        .buscador {
+            display: flex; gap: 8px; max-width: 500px; margin: 0 auto;
+            background: white; padding: 8px; border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(2, 132, 199, 0.1);
+        }
+        input {
+            width: 100%; border: none; outline: none; padding: 10px 14px;
+            font-size: 15px; background: transparent; color: var(--oscuro);
+        }
+        button {
+            background: linear-gradient(135deg, var(--azul-claro), var(--azul));
+            color: white; border: none; padding: 12px 22px; border-radius: 12px;
+            font-weight: 700; font-size: 14px; cursor: pointer; transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+
+        /* ---------- Secciones ---------- */
+        section { position: relative; z-index: 2; max-width: 1100px; margin: 0 auto; padding: 25px 20px; }
+        h2 { font-size: 22px; font-weight: 800; margin-bottom: 18px; }
+
+        #mapa {
+            height: 360px; width: 100%; border-radius: 22px;
+            border: 3px solid white; box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+            isolation: isolate; background: #e2e8f0;
+        }
+        .mapa-aviso { padding: 20px; color: var(--gris); font-size: 14px; }
+
+        .rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+        .tarjeta {
+            background: rgba(255, 255, 255, 0.9); border: 1px solid white;
+            border-radius: 20px; padding: 22px; box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+            position: relative; transition: transform 0.2s; text-align: left;
+        }
+        .tarjeta:hover { transform: translateY(-5px); }
+        .badge {
+            position: absolute; top: 18px; right: 18px; font-size: 11px;
+            font-weight: 800; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;
+        }
+        .badge-alerta { background: #fee2e2; color: #dc2626; }
+        .badge-ok { background: #e0f2fe; color: #0284c7; }
+        .region { font-size: 11px; font-weight: 700; color: var(--azul); text-transform: uppercase; }
+        .tarjeta h3 { font-size: 21px; margin: 4px 0 10px; padding-right: 90px; }
+        .espesor { font-size: 42px; font-weight: 800; line-height: 1; }
+        .sub { font-size: 13px; color: var(--gris); margin: 6px 0 12px; }
+        .barra-fondo { width: 100%; height: 7px; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+        .barra-relleno { height: 100%; background: var(--azul); border-radius: 10px; transition: width 0.6s; }
+        .detalles { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #e2e8f0; padding-top: 12px; font-size: 13px; }
+        .detalles span { color: var(--gris); font-size: 11px; display: block; }
+        .error { color: #dc2626; font-size: 14px; }
+        .cargando { color: var(--gris); }
+
+        footer { position: relative; z-index: 2; text-align: center; padding: 35px; color: var(--gris); font-size: 13px; }
+
+        @media (max-width: 600px) {
+            .menu { display: none; }
+            h1 { font-size: 30px; }
+            #mapa { height: 300px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="nieve-animada" id="nieve-fondo"></div>
+
+    <nav>
+        <div class="logo">NieveRadar ES</div>
+        <div class="menu">
+            <a href="#buscador">Buscador</a>
+            <a href="#seccion-mapa">Mapa en vivo</a>
+            <a href="#estaciones">Estaciones</a>
+        </div>
+    </nav>
+
+    <header id="buscador">
+        <div class="etiqueta">Open-Meteo + AEMET</div>
+        <h1>Radar de Nieve en España</h1>
+        <p>Consulta el espesor acumulado en centímetros, la cota de nieve y la previsión de nevadas.</p>
+
+        <div class="buscador">
+            <input type="text" id="input-ciudad" placeholder="Escribe un pueblo (ej. Vielha, Jaca, Granada...)">
+            <button onclick="buscarCiudad()">Buscar</button>
+        </div>
+
+        <div id="resultado-busqueda" style="max-width: 450px; margin: 25px auto 0; display: none;"></div>
+    </header>
+
+    <section id="seccion-mapa">
+        <h2>Mapa interactivo de cotas y espesores</h2>
+        <div id="mapa"><p class="mapa-aviso">Cargando mapa...</p></div>
+    </section>
+
+    <section id="estaciones">
+        <h2>Principales puntos de nieve en España</h2>
+        <div class="rejilla" id="contenedor-estaciones">
+            <p class="cargando">Cargando datos en tiempo real...</p>
+        </div>
+    </section>
+
+    <footer>
+        Datos meteorológicos de Open-Meteo y © AEMET OpenData
+    </footer>
+
+    <script>
+        // ============================================================
+        // CONFIGURACIÓN
+        // ============================================================
+
+        // Clave de AEMET (opcional). Déjala vacía si subes la web a un
+        // repositorio público: cualquiera podría leerla. Sin clave, la
+        // cota se calcula con Open-Meteo y todo funciona igual.
+        const AEMET_KEY = "";
+
+        // Estaciones. "ine" = código INE del municipio (5 dígitos).
+        // Solo hace falta si usas la clave de AEMET.
+        const estaciones = [
+            { nombre: "Sierra Nevada", region: "Granada", lat: 37.09, lon: -3.39, ine: "" },
+            { nombre: "Baqueira Beret", region: "Lleida", lat: 42.69, lon: 0.93, ine: "" },
+            { nombre: "Formigal", region: "Huesca", lat: 42.77, lon: -0.36, ine: "" },
+            { nombre: "Navacerrada", region: "Madrid", lat: 40.78, lon: -4.00, ine: "" },
+            { nombre: "San Isidro", region: "León", lat: 43.05, lon: -5.38, ine: "" },
+            { nombre: "Valdezcaray", region: "La Rioja", lat: 42.25, lon: -2.97, ine: "" }
+        ];
+
+        // ============================================================
+        // 1. ANIMACIÓN DE NIEVE
+        // ============================================================
+        const fondoNieve = document.getElementById("nieve-fondo");
+        for (let i = 0; i < 35; i++) {
+            const p = document.createElement("div");
+            p.className = "copo";
+            p.textContent = "•";
+            p.style.left = Math.random() * 100 + "vw";
+            p.style.fontSize = (Math.random() * 12 + 8) + "px";
+            const caida = (Math.random() * 6 + 7) + "s";
+            const balanceo = (Math.random() * 3 + 3) + "s";
+            p.style.animationDuration = caida + ", " + balanceo;
+            p.style.animationDelay = (Math.random() * 7) + "s, 0s";
+            fondoNieve.appendChild(p);
+        }
+
+        // ============================================================
+        // 2. DATOS
+        // ============================================================
+
+        // Cota oficial de AEMET (opcional). Si falla, devuelve null.
+        async function obtenerCotaAemet(ine) {
+            if (!AEMET_KEY || !ine) return null;
+            try {
+                const url1 = "https://opendata.aemet.es/opendata/api/prediccion/especifica/municipio/diaria/" + ine + "?api_key=" + AEMET_KEY;
+                const json1 = await (await fetch(url1)).json();
+                if (!json1.datos) return null;
+                const json2 = await (await fetch(json1.datos)).json();
+                const cota = json2[0].prediccion.dia[0].cotaNieveProv[0].value;
+                return cota ? cota + " m" : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Espesor, nieve nueva, probabilidad y cota estimada (Open-Meteo)
+        async function obtenerDatosNieve(lat, lon) {
+            const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+                "&current=temperature_2m,snow_depth" +
+                "&hourly=snowfall,precipitation_probability,freezing_level_height" +
+                "&forecast_days=1&timezone=auto";
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("Open-Meteo " + res.status);
+            const d = await res.json();
+
+            const espesorCm = Math.round((d.current.snow_depth || 0) * 100);
+            const temp = Math.round(d.current.temperature_2m);
+            const nieve24h = d.hourly.snowfall.reduce((a, b) => a + (b || 0), 0).toFixed(1);
+            const probMax = Math.max(0, ...d.hourly.precipitation_probability.map(v => v || 0));
+
+            const nivelCero = d.hourly.freezing_level_height[new Date().getHours()];
+            const cotaOpenMeteo = nivelCero != null ? "~" + (Math.round(nivelCero / 10) * 10) + " m" : "N/D";
+
+            return { espesorCm, temp, nieve24h, probMax, cotaOpenMeteo };
+        }
+
+        // ============================================================
+        // 3. TARJETAS
+        // ============================================================
+        function crearTarjeta(nombre, region, datos, cota) {
+            const hayAlerta = Number(datos.nieve24h) > 0.5 || (datos.probMax >= 60 && datos.temp <= 2);
+            const claseBadge = hayAlerta ? "badge badge-alerta" : "badge badge-ok";
+            const textoBadge = hayAlerta ? "Aviso nevada" : "Estable";
+            const porcentajeBarra = Math.min(datos.espesorCm, 150) / 150 * 100;
+
+            return `
+                <div class="tarjeta">
+                    <div class="${claseBadge}">${textoBadge}</div>
+                    <div class="region">${region}</div>
+                    <h3>${nombre}</h3>
+                    <div class="espesor">${datos.espesorCm} cm</div>
+                    <div class="sub">Espesor acumulado • Temp: ${datos.temp}°C</div>
+                    <div class="barra-fondo">
+                        <div class="barra-relleno" style="width: ${porcentajeBarra}%"></div>
+                    </div>
+                    <div class="detalles">
+                        <div><span>Nieve 24h</span><strong>+${datos.nieve24h} cm</strong></div>
+                        <div><span>Probabilidad</span><strong>${datos.probMax}%</strong></div>
+                        <div><span>Cota</span><strong>${cota}</strong></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        let resultados = [];
+        let mapa = null;
+
+        // Las tarjetas NO dependen del mapa: cargan siempre
+        async function cargarEstaciones() {
+            const contenedor = document.getElementById("contenedor-estaciones");
+
+            resultados = await Promise.all(estaciones.map(async (est) => {
+                try {
+                    const [datos, cotaAemet] = await Promise.all([
+                        obtenerDatosNieve(est.lat, est.lon),
+                        obtenerCotaAemet(est.ine)
+                    ]);
+                    return { est, datos, cota: cotaAemet || datos.cotaOpenMeteo };
+                } catch (e) {
+                    return { est, error: String(e.message || e) };
+                }
+            }));
+
+            contenedor.innerHTML = "";
+            for (const r of resultados) {
+                if (r.error) {
+                    contenedor.innerHTML += `
+                        <div class="tarjeta">
+                            <div class="region">${r.est.region}</div>
+                            <h3>${r.est.nombre}</h3>
+                            <p class="error">No se pudieron cargar los datos (${r.error}).</p>
+                        </div>`;
+                } else {
+                    contenedor.innerHTML += crearTarjeta(r.est.nombre, r.est.region, r.datos, r.cota);
+                }
+            }
+            ponerMarcadores();
+        }
+
+        // ============================================================
+        // 4. MAPA (prueba varios servidores si uno falla)
+        // ============================================================
+        const FUENTES_LEAFLET = [
+            ["https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css", "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"],
+            ["https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css", "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"],
+            ["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"]
+        ];
+
+        function cargarScript(src) {
+            return new Promise((ok, fallo) => {
+                const s = document.createElement("script");
+                s.src = src;
+                s.onload = ok;
+                s.onerror = fallo;
+                document.head.appendChild(s);
+            });
+        }
+
+        async function iniciarMapa() {
+            for (const [css, js] of FUENTES_LEAFLET) {
+                try {
+                    const enlace = document.createElement("link");
+                    enlace.rel = "stylesheet";
+                    enlace.href = css;
+                    document.head.appendChild(enlace);
+                    await cargarScript(js);
+                    if (window.L) break;
+                } catch (e) { /* prueba la siguiente fuente */ }
+            }
+
+            const divMapa = document.getElementById("mapa");
+            if (!window.L) {
+                divMapa.innerHTML = '<p class="mapa-aviso error">No se pudo cargar el mapa. Las tarjetas siguen funcionando.</p>';
+                return;
+            }
+
+            divMapa.innerHTML = "";
+            mapa = L.map("mapa").setView([40.2, -3.5], 6);
+            L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+                attribution: "&copy; OpenStreetMap &copy; CARTO",
+                subdomains: "abcd",
+                maxZoom: 19
+            }).addTo(mapa);
+            ponerMarcadores();
+        }
+
+        function ponerMarcadores() {
+            if (!mapa) return;
+            for (const r of resultados) {
+                if (r.error || r.marcado) continue;
+                r.marcado = true;
+                L.circleMarker([r.est.lat, r.est.lon], {
+                    radius: 9,
+                    fillColor: "#0284c7",
+                    color: "#ffffff",
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                }).addTo(mapa).bindPopup(`
+                    <strong>${r.est.nombre}</strong><br>
+                    Espesor: ${r.datos.espesorCm} cm<br>
+                    Cota: ${r.cota}<br>
+                    Probabilidad: ${r.datos.probMax}%
+                `);
+            }
+        }
+
+        // ============================================================
+        // 5. BUSCADOR DE PUEBLOS
+        // ============================================================
+        async function buscarCiudad() {
+            const texto = document.getElementById("input-ciudad").value.trim();
+            const caja = document.getElementById("resultado-busqueda");
+            if (!texto) return;
+
+            caja.style.display = "block";
+            caja.innerHTML = '<p class="cargando">Buscando datos meteorológicos...</p>';
+
+            try {
+                const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(texto) + "&count=1&language=es&format=json";
+                const geoRes = await fetch(geoUrl);
+                const geoDatos = await geoRes.json();
+
+                if (!geoDatos.results || geoDatos.results.length === 0) {
+                    caja.innerHTML = "<p>No se encontró ese municipio.</p>";
+                    return;
+                }
+
+                const lugar = geoDatos.results[0];
+                const datos = await obtenerDatosNieve(lugar.latitude, lugar.longitude);
+
+                if (mapa) mapa.setView([lugar.latitude, lugar.longitude], 9);
+
+                caja.innerHTML = crearTarjeta(lugar.name, lugar.admin1 || lugar.country, datos, datos.cotaOpenMeteo);
+            } catch (e) {
+                caja.innerHTML = '<p class="error">Error al consultar los datos: ' + (e.message || e) + '</p>';
+            }
+        }
+
+        document.getElementById("input-ciudad").addEventListener("keypress", function (e) {
+            if (e.key === "Enter") buscarCiudad();
+        });
+
+        // ============================================================
+        // ARRANQUE
+        // ============================================================
+        cargarEstaciones();
+        iniciarMapa();
+    </script>
+</body>
+</html>
